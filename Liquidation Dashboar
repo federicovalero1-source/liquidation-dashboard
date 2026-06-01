@@ -1,0 +1,61 @@
+import streamlit as st
+import requests
+
+st.set_page_config(page_title="Liquidity Dashboard PRO", layout="wide")
+
+st.title("📊 Liquidity Dashboard PRO (Coinglass Lite)")
+
+API_KEY = "TU_API_KEY"
+SYMBOL = "BTCUSDT_PERP"
+
+@st.cache_data(ttl=60)
+def get_liquidations():
+
+    url = "https://api.coinalyze.net/v1/liquidation-history"
+
+    params = {
+        "symbols": SYMBOL,
+        "interval": "1h",
+        "limit": 24
+    }
+
+    headers = {"api_key": API_KEY}
+
+    r = requests.get(url, params=params, headers=headers)
+    data = r.json()
+
+    long_liq = sum(c["long_liquidations"] for c in data[0]["data"])
+    short_liq = sum(c["short_liquidations"] for c in data[0]["data"])
+
+    net = long_liq - short_liq
+
+    return long_liq, short_liq, net
+
+
+def bias(long, short):
+
+    if long > short * 1.5:
+        return "🟢 BULLISH", 70, 30
+
+    elif short > long * 1.5:
+        return "🔴 BEARISH", 30, 70
+
+    else:
+        return "🟡 NEUTRAL", 50, 50
+
+
+long, short, net = get_liquidations()
+b, up, down = bias(long, short)
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric("LONG LIQUIDATIONS", f"${long:,.0f}")
+col2.metric("SHORT LIQUIDATIONS", f"${short:,.0f}")
+col3.metric("NET FLOW", f"${net:,.0f}")
+
+st.subheader(f"BIAS: {b}")
+
+st.write(f"⬆️ Probabilidad subida: {up}%")
+st.write(f"⬇️ Probabilidad bajada: {down}%")
+
+st.progress(up / 100)
